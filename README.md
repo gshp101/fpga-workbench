@@ -44,11 +44,13 @@ Nix flakes only see files that git tracks, so after adding new files under
 ### 3. Build the FPGA toolchain (once)
 
 ```sh
-nix develop ./toolchain --command bash -c 'yosys -V && nextpnr-xilinx --version'
+nix develop ./toolchain --command bash -c 'yosys -V && nextpnr-himbaechel --version && which nextpnr-xilinx fasm2frames xc7frames2bit'
 ```
 
 The first run builds nextpnr, prjxray and the FASM tools from source; later
-runs start in seconds. You can skip this step and let the IDE do it on your
+runs start in seconds. It should print the yosys and nextpnr versions and
+three paths. (`nextpnr-xilinx` is a wrapper that needs a chip database, so
+ask `nextpnr-himbaechel`, the real binary, for the version.) You can skip this step and let the IDE do it on your
 first Build, but the IDE's output is quieter while Nix works, so the first
 time is nicer in Terminal.
 
