@@ -42,3 +42,9 @@ def test_template_rejects_bad_names(tmp_path):
 def test_program_command_uses_jtagprog():
     argv, needs_env = tools.program_command(Path("/x/blinky.bit"))
     assert argv[-2].endswith("jtagprog/program.py") and not needs_env
+
+
+def test_programmer_failures_are_errors():
+    assert tools.classify("RuntimeError: PL not found on the JTAG chain") == "error"
+    assert tools.classify("DONE stayed low: not configured") == "error"
+    assert tools.classify("DONE is high: configured!") is None

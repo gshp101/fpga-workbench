@@ -135,7 +135,8 @@ class Problem:
 # nextpnr: ERROR: no package pin 'X99' ... / Warning: ...
 # make:    make: *** [Makefile:12: blinky.json] Error 1
 _LOC = re.compile(r"(?P<file>[\w./+-]+\.(?:sv|svh|vh|v|xdc)):(?P<line>\d+)")
-_ERR = re.compile(r"\b(ERROR|Error|error)\b|\*\*\*")
+# Python (jtagprog): "RuntimeError: ...", and program.py's failure summary.
+_ERR = re.compile(r"\b(ERROR|Error|error)\b|\*\*\*|^\w*(Error|Exception):|DONE stayed low")
 _WARN = re.compile(r"\b(WARNING|Warning|warning)\b")
 
 

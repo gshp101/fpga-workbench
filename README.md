@@ -79,9 +79,10 @@ tests on fake builds.
 
 - Boot-mode jumper **JP1** on **JTAG**, power jumper **J9** on **USB**.
 - Connect the micro-USB port labelled PROG/UART (J8) to the Mac.
-- macOS's built-in FTDI driver claims the board's USB chip. See
-  `jtagprog/README.md` for how the programmer gets access to it. If yours
-  can't yet, choose **Device ▸ Use openFPGALoader** in the IDE meanwhile.
+- No driver setup is needed: on current macOS, pyftdi and openFPGALoader open
+  the board's JTAG channel without sudo, even though macOS also shows it as
+  `/dev/cu.usbserial-…`. If a future macOS blocks this, pyftdi reports a USB
+  access or busy error; try running the IDE with sudo first.
 
 ## Using the IDE
 
