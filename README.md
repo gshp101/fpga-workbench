@@ -12,6 +12,33 @@ Everything for learning FPGA design on a Mac with the **TUL PYNQ-Z2**
 
 Everything runs natively on Apple Silicon; no Vivado, VM or Docker.
 
+## Why Nix?
+
+Nix is a package manager that installs each package into its own folder
+under `/nix/store`, pinned to exact versions, and gives you a shell
+(`nix develop`) in which only those packages are on your PATH. We use it
+because:
+
+- **It is the only way the open FPGA toolchain runs on a Mac.** Xilinx's own
+  tool, Vivado, has no macOS version, and there are no Homebrew packages for
+  nextpnr-xilinx, the prjxray database tools or the FASM tools. openXC7 ships
+  the whole set (yosys, nextpnr-xilinx, prjxray, fasm, openFPGALoader) as a
+  Nix flake, and that is what `toolchain/` is.
+- **It builds the same toolchain every time.** `toolchain/flake.lock` pins
+  every input, so a fresh Mac, or this Mac a year from now, gets exactly the
+  versions this repository was tested with. Tools that must agree with each
+  other, such as nextpnr and its chip database, can't drift apart.
+- **It stays out of the rest of your Mac.** Nothing is installed into
+  `/usr/local` or Homebrew, so it can't clash with other Python or compiler
+  versions you use. Leaving the shell takes the tools off your PATH, and
+  uninstalling Nix removes all of it.
+- **The patches live in the repository.** The two Apple Silicon fixes are
+  ordinary edits in `toolchain/` (see `toolchain/PATCHES.md`), not steps you
+  have to remember.
+
+The IDE and programmer only need Python, PySide6 and pyftdi, so for those
+Nix is just a convenience. Step 4 below shows a venv alternative.
+
 ## Fresh installation
 
 You need: an Apple Silicon Mac, several GB of free disk, and an hour or two
