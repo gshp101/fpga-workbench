@@ -1,0 +1,15 @@
+# build outputs
+*.json
+*.fasm
+*.frames
+*.bit
+*.bba
+hdl/chipdb/
+# python
+__pycache__/
+.pytest_cache/
+.venv/
+# nix
+result
+result-*
+.DS_Store
