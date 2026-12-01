@@ -115,6 +115,35 @@ tests on fake builds.
   `/dev/cu.usbserial-…`. If a future macOS blocks this, pyftdi reports a USB
   access or busy error; try running the IDE with sudo first.
 
+## Starting the IDE without Terminal
+
+`ide.sh` finds Python and Nix on its own, so it works where there is no
+shell setup, such as Finder, the Dock or Automator. Pick one:
+
+**A Mac app (double-click, keep in the Dock):**
+
+```sh
+./make-app.sh        # creates ~/Applications/FPGA Workbench.app with the icon
+```
+
+The app just runs this checkout's `ide.sh`, so `git pull` updates it. Run
+`make-app.sh` again if you move the repository. Its output goes to
+`~/Library/Logs/fpga-workbench.log`.
+
+**Automator:** either add a *Launch Application* action and choose
+FPGA Workbench, or add a *Run Shell Script* action with:
+
+```sh
+~/Documents/fpga-workbench/ide.sh >/dev/null 2>&1 &
+```
+
+The trailing `&` lets the Automator workflow finish while the IDE keeps
+running.
+
+The first launch without a `.venv` enters the repository's Nix shell, which
+can take a minute while Nix downloads PySide6. Later launches take a few
+seconds.
+
 ## Using the IDE
 
 `./ide.sh` opens the last project, or `hdl/blinky-pynq-z2` the first time.
