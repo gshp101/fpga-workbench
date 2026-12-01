@@ -1,6 +1,7 @@
 {
   # `nix develop` here gives Python with PySide6 (the IDE), pyftdi (the JTAG
-  # programmer) and pytest.  Then ./ide.sh starts the IDE.
+  # programmer) and pytest, plus Verilator so the simulator tests run too.
+  # Then ./ide.sh starts the IDE.
   # The FPGA toolchain itself is the separate flake in ./toolchain; the IDE
   # enters it on its own when you press Build.
   description = "FPGA Workbench: PySide6 IDE + JTAG programmer for the PYNQ-Z2";
@@ -12,7 +13,7 @@
       python = pkgs: pkgs.python3.withPackages (p: [ p.pyside6 p.pyftdi p.pytest ]);
     in {
       devShells = forAll (pkgs: {
-        default = pkgs.mkShell { packages = [ (python pkgs) ]; };
+        default = pkgs.mkShell { packages = [ (python pkgs) pkgs.verilator ]; };
       });
     };
 }

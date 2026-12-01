@@ -20,6 +20,10 @@ JTAGPROG = REPO / "jtagprog"
 HDL = REPO / "hdl"
 TEMPLATE = HDL / "blinky-pynq-z2"
 
+# The simulator package (boardsim/) sits next to ide/ at the top of the repository.
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
 TEXT_SUFFIXES = {".v", ".sv", ".vh", ".svh", ".xdc", ".mk", ".md", ".txt",
                  ".py", ".tcl", ".json", ".yaml", ".yml", ".nix", ".sh"}
 
@@ -105,7 +109,7 @@ def new_project_from_template(dest: Path, name: str, template=TEMPLATE):
     old = project_name(template)
     dest.mkdir(parents=True)
     for src in template.iterdir():
-        if src.is_dir() or src.suffix in (".bit", ".json", ".fasm", ".frames"):
+        if src.is_dir() or src.suffix in (".bit", ".json", ".fasm", ".frames", ".vcd"):
             continue
         text = src.read_text()
         text = re.sub(rf"\b{old}\b", name, text)

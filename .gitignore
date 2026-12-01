@@ -5,6 +5,9 @@
 *.bit
 *.bba
 hdl/chipdb/
+# simulator builds and waveform recordings
+sim_build/
+*.vcd
 # python
 __pycache__/
 .pytest_cache/

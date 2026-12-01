@@ -125,6 +125,9 @@
             ghdl
             yosys-ghdl
             openfpgaloader
+            # fpga-workbench: the IDE's board simulator (boardsim/) compiles
+            # designs with Verilator.
+            verilator
             pypy310
             python312Packages.pyyaml
             python312Packages.textx
