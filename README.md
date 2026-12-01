@@ -1,5 +1,7 @@
 # FPGA Workbench
 
+<img src="icon.png" width="128" alt="FPGA Workbench icon">
+
 Everything for learning FPGA design on a Mac with the **TUL PYNQ-Z2**
 (Zynq XC7Z020), in one repository:
 
@@ -154,6 +156,7 @@ blinky.v ──yosys──▶ blinky.json ──nextpnr-xilinx──▶ blinky.f
 | `runner.py` | Runs one tool at a time with QProcess and streams its output |
 | `editor.py` | The code editor (line numbers, indentation) |
 | `highlight.py` | Verilog, XDC and Makefile syntax colours |
+| `icons/` | The app icon: `app.svg` is the source, `app.png` and `app.icns` are rendered from it (`icon.png` at the root is a 512 px copy) |
 
 ## Licences
 
