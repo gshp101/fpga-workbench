@@ -7,7 +7,8 @@ Everything for learning FPGA design on a Mac with the **TUL PYNQ-Z2**
 
 | Folder | What it is |
 |---|---|
-| `ide/` | A small IDE written in Python + PySide6 (Qt): project files, Verilog/XDC editor, **Build**, **Program**, **Scan**, clickable errors |
+| `ide/` | A small IDE written in Python + PySide6 (Qt): project files, Verilog/XDC editor, **Build**, **Program**, **Scan**, **Simulate**, clickable errors, waveform viewer |
+| `boardsim/` | A virtual PYNQ-Z2: Verilator runs your design while the IDE shows the LEDs, buttons, switches and a monitor on HDMI OUT (see `boardsim/README.md`) |
 | `jtagprog/` | Our own JTAG programmer (pyftdi, FT2232H MPSSE): `scan.py` lists the chain, `program.py` loads a `.bit` |
 | `toolchain/` | The open-source openXC7 toolchain (yosys + nextpnr-xilinx + prjxray) as a Nix flake, patched for Apple Silicon (see `toolchain/PATCHES.md`) |
 | `hdl/` | FPGA projects. `blinky-pynq-z2/` is the first one and the template for new ones; `hdmi-colorbars-pynq-z2/` sends a test picture out of HDMI OUT. `openXC7.mk` holds the shared build rules |
@@ -73,12 +74,12 @@ Nix flakes only see files that git tracks, so after adding new files under
 ### 3. Build the FPGA toolchain (once)
 
 ```sh
-nix develop ./toolchain --command bash -c 'yosys -V && nextpnr-himbaechel --version && which nextpnr-xilinx fasm2frames xc7frames2bit'
+nix develop ./toolchain --command bash -c 'yosys -V && nextpnr-himbaechel --version && verilator --version && which nextpnr-xilinx fasm2frames xc7frames2bit'
 ```
 
 The first run builds nextpnr, prjxray and the FASM tools from source; later
-runs start in seconds. It should print the yosys and nextpnr versions and
-three paths. (`nextpnr-xilinx` is a wrapper that needs a chip database, so
+runs start in seconds. It should print the yosys, nextpnr and Verilator
+versions and three paths. (`nextpnr-xilinx` is a wrapper that needs a chip database, so
 ask `nextpnr-himbaechel`, the real binary, for the version.) You can skip this step and let the IDE do it on your
 first Build, but the IDE's output is quieter while Nix works, so the first
 time is nicer in Terminal.
@@ -162,6 +163,14 @@ seconds.
   ARM DAP (0x4ba00477) and the XC7Z020.
 - Errors and warnings go to the **Problems** tab. Click a line in **Output**
   or double-click a problem that names `file.v:12` to jump to it.
+- **Simulate** (⌘⇧R) runs the design on a virtual board instead: the
+  **Board** panel lights the LEDs, lets you press buttons and flip switches,
+  and the **HDMI Monitor** panel shows what HDMI OUT sends. It runs slower
+  than the real chip (blinky at ~1/10 speed, HDMI at ~1 picture a second).
+  **Record** saves a waveform (`waves.vcd`) and opens it in the viewer;
+  double-click any `.vcd` to open it. If the IDE was open while you updated the
+  repository, use **Build ▸ Reload Toolchain Environment** once so the
+  toolchain shell picks up Verilator. Details in `boardsim/README.md`.
 - **File ▸ New Project** copies the blinky project under a new name (renaming
   the module, files and Makefile), so every new design starts from one that
   builds.
@@ -183,6 +192,8 @@ blinky.v ──yosys──▶ blinky.json ──nextpnr-xilinx──▶ blinky.f
 | `tools.py` | No Qt: paths, the commands for each button, Nix environment capture, error parsing, new-project template. Start here to change what a button runs |
 | `mainwindow.py` | The window, menus, toolbar, and the step runner that chains Build → Program |
 | `runner.py` | Runs one tool at a time with QProcess and streams its output |
+| `simpanel.py` | The simulated board, the HDMI monitor and the Run/Pause/Record controls |
+| `waveview.py` | The waveform (.vcd) viewer |
 | `editor.py` | The code editor (line numbers, indentation) |
 | `highlight.py` | Verilog, XDC and Makefile syntax colours |
 | `icons/` | The app icon: `app.svg` is the source, `app.png` and `app.icns` are rendered from it (`icon.png` at the root is a 512 px copy) |

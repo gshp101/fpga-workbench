@@ -1,5 +1,6 @@
 """The IDE window: project files on the left, editors in the middle, tool
-output and problems at the bottom, Build / Program / Scan on the toolbar."""
+output and problems at the bottom, the simulated board and HDMI monitor on the
+right, Build / Program / Simulate on the toolbar."""
 
 import os
 from pathlib import Path
@@ -17,6 +18,9 @@ from PySide6.QtWidgets import (
 from . import tools
 from .editor import CodeEditor
 from .runner import EnvCapture, Runner
+from .simpanel import MonitorView, SimPanel
+from .waveview import WaveView
+from boardsim import build as simbuild
 
 ERROR_COLOR = QColor("#e5484d")
 WARN_COLOR = QColor("#d98c1a")
@@ -102,7 +106,7 @@ class MainWindow(QMainWindow):
         self.fs = QFileSystemModel(self)
         self.fs.setFilter(QDir.Filter.AllDirs | QDir.Filter.Files | QDir.Filter.NoDotAndDotDot)
         self.fs.setNameFilters(["*.v", "*.sv", "*.vh", "*.svh", "*.xdc", "Makefile", "*.mk",
-                                "*.md", "*.txt", "*.bit", "*.py", "*.tcl"])
+                                "*.md", "*.txt", "*.bit", "*.py", "*.tcl", "*.vcd"])
         self.fs.setNameFilterDisables(False)
         self.tree = QTreeView()
         self.tree.setModel(self.fs)
@@ -129,6 +133,22 @@ class MainWindow(QMainWindow):
         dock.setWidget(self.bottom)
         self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, dock)
         self.resizeDocks([dock], [260], Qt.Orientation.Vertical)
+
+        # Simulator: the board, and the monitor on its HDMI OUT
+        self.monitor = MonitorView()
+        self.sim_panel = SimPanel(self.monitor)
+        self.sim_panel.log.connect(self._on_sim_line)
+        self.sim_panel.waveform_ready.connect(self.open_file)
+        self.sim_panel.state_changed.connect(self._update_actions)
+        self.board_dock = QDockWidget("Board (simulated)", self)
+        self.board_dock.setObjectName("board")
+        self.board_dock.setWidget(self.sim_panel)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.board_dock)
+        self.monitor_dock = QDockWidget("HDMI Monitor (simulated)", self)
+        self.monitor_dock.setObjectName("monitor")
+        self.monitor_dock.setWidget(self.monitor)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.monitor_dock)
+        self.resizeDocks([self.board_dock], [420], Qt.Orientation.Horizontal)
 
         # Actions
         def act(text, slot, shortcut=None, ico=None):
@@ -157,6 +177,14 @@ class MainWindow(QMainWindow):
 
         self.a_program = act("Program FPGA", self.program, "Ctrl+R", "SP_ArrowUp")
         self.a_scan = act("Scan JTAG Chain", self.scan, None, "SP_BrowserReload")
+
+        self.a_simulate = act("Simulate", self.simulate, "Ctrl+Shift+R", "SP_MediaSeekForward")
+        self.a_sim_pause = act("Pause / Resume", lambda: self.sim_panel.toggle_pause(), "Ctrl+Shift+P")
+        self.a_sim_restart = act("Restart", lambda: self.sim_panel.restart())
+        self.a_sim_stop = act("Stop Simulation", lambda: self.sim_panel.stop(), "Ctrl+Shift+.")
+        self.a_sim_record = act("Record Waveform / Stop Recording", lambda: self.sim_panel.toggle_record(),
+                                "Ctrl+Shift+W")
+        self.a_open_wave = act("Open Waveform…", self.choose_waveform)
         self.programmer_group = QActionGroup(self)
         current = self.settings.value("programmer", "jtagprog")
         self.programmer_actions = {}
@@ -183,12 +211,17 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         for a in self.programmer_actions.values():
             m.addAction(a)
+        m = self.menuBar().addMenu("&Simulate")
+        for a in (self.a_simulate, self.a_sim_pause, self.a_sim_restart, self.a_sim_stop, None,
+                  self.a_sim_record, self.a_open_wave, None,
+                  self.board_dock.toggleViewAction(), self.monitor_dock.toggleViewAction()):
+            m.addSeparator() if a is None else m.addAction(a)
 
         tb = self.addToolBar("Main")
         tb.setObjectName("main")
         tb.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         for a in (self.a_open_project, self.a_save, None, self.a_build, self.a_program,
-                  self.a_scan, self.a_stop):
+                  self.a_scan, self.a_simulate, self.a_stop):
             tb.addSeparator() if a is None else tb.addAction(a)
 
         self.status_tc = QLabel("toolchain: not loaded")
@@ -197,8 +230,12 @@ class MainWindow(QMainWindow):
     def _update_actions(self):
         busy = self.runner.busy() or self.env_capture.proc is not None
         has_project = self.project_dir is not None
-        for a in (self.a_build, self.a_clean, self.a_program):
+        for a in (self.a_build, self.a_clean, self.a_program, self.a_simulate):
             a.setEnabled(has_project and not busy)
+        sim_on = self.sim_panel.running()
+        for a in (self.a_sim_pause, self.a_sim_stop, self.a_sim_record):
+            a.setEnabled(sim_on)
+        self.a_sim_restart.setEnabled(self.sim_panel.b_restart.isEnabled())
         self.a_scan.setEnabled(not busy)
         self.a_stop.setEnabled(busy)
         self.a_new_file.setEnabled(has_project)
@@ -263,7 +300,7 @@ class MainWindow(QMainWindow):
     def _tree_activated(self, index):
         path = Path(self.fs.filePath(index))
         if path.is_file():
-            if tools.is_text_file(path):
+            if tools.is_text_file(path) or path.suffix == ".vcd":
                 self.open_file(path)
             elif path.suffix == ".bit":
                 self.program(path)
@@ -282,11 +319,16 @@ class MainWindow(QMainWindow):
                 self.tabs.setCurrentIndex(i)
                 return ed
         try:
-            ed = CodeEditor(path)
-        except OSError as e:
+            if path.suffix == ".vcd":          # a waveform: open the viewer instead
+                self.save_all()
+                ed = WaveView(path)
+            else:
+                ed = CodeEditor(path)
+        except (OSError, ValueError) as e:
             QMessageBox.warning(self, "Open File", str(e))
             return None
-        ed.dirty_changed.connect(lambda dirty, e=ed: self._set_tab_title(e))
+        if isinstance(ed, CodeEditor):
+            ed.dirty_changed.connect(lambda dirty, e=ed: self._set_tab_title(e))
         i = self.tabs.addTab(ed, path.name)
         self.tabs.setTabToolTip(i, str(path))
         self.tabs.setCurrentIndex(i)
@@ -360,6 +402,7 @@ class MainWindow(QMainWindow):
             event.ignore()
             return
         self.runner.stop()
+        self.sim_panel.stop()
         self.settings.setValue("geometry", self.saveGeometry())
         event.accept()
 
@@ -384,7 +427,9 @@ class MainWindow(QMainWindow):
             return
         env = self.toolchain_env if needs_env else dict(os.environ)
         if needs_env and not tools.which(argv[0], env):
-            self.log.append_line(f"error: {argv[0]} is not in the toolchain shell", ERROR_COLOR)
+            self.log.append_line(f"error: {argv[0]} is not in the toolchain shell. If you just "
+                                 "updated the repository, use Build ▸ Reload Toolchain Environment.",
+                                 ERROR_COLOR)
             self._pending = []
             self._update_actions()
             return
@@ -488,3 +533,43 @@ class MainWindow(QMainWindow):
 
     def scan(self):
         self._run(("Scan JTAG chain", tools.scan_command(), False, None))
+
+    # ---- the simulator -------------------------------------------------------
+    #
+    # Simulate = write the wrapper (boardsim/build.py), compile the design
+    # with Verilator inside the toolchain shell, then start the program it
+    # made in the Board panel. See boardsim/README.md.
+
+    def simulate(self):
+        self.save_all()
+        self.sim_panel.stop()
+        project = simbuild.load_project(self.project_dir)
+        if not project.sources:
+            self.log.append_line("error: no Verilog files in this project", ERROR_COLOR)
+            return
+        wrapper = simbuild.write_wrapper(project)
+        self.board_dock.show()
+        self.monitor_dock.show()
+        self.board_dock.raise_()
+
+        def start():
+            self.sim_panel.start(project.exe, project.dir,
+                                 uses_hdmi=any(k.startswith("HDMI OUT clock") for k in wrapper.used))
+            if wrapper.used:
+                self.log.append_line("On the simulated board: " + ", ".join(
+                    f"{label} = {port}" for label, port in wrapper.used.items()), INFO_COLOR)
+
+        self._run(("Build simulator (Verilator)", simbuild.verilator_command(project), True, start))
+        # _run clears the problem list, so add the wrapper's warnings after it.
+        for w in wrapper.warnings:
+            self._on_tool_line("Warning: " + w)
+
+    def _on_sim_line(self, line):
+        """Output from the running simulator ($display, warnings)."""
+        self._on_tool_line(line)
+
+    def choose_waveform(self):
+        start = str(self.project_dir or tools.HDL)
+        f, _ = QFileDialog.getOpenFileName(self, "Open Waveform", start, "Waveforms (*.vcd)")
+        if f:
+            self.open_file(Path(f))

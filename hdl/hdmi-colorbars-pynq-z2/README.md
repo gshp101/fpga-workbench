@@ -40,6 +40,11 @@ nix develop ../.. --command python3 ../../jtagprog/program.py hdmi_colorbars.bit
 Or open this folder in the IDE (File > Open Project) and press Build, then
 Program.
 
+No board or monitor handy? Press **Simulate** in the IDE instead: the
+simulated HDMI monitor shows the bars after a few seconds (the simulator
+decodes the real TMDS pins, so it exercises everything down to the
+serializers).
+
 The bitstream lives only in the FPGA's memory, so it is gone when the board
 loses power; load it again after a power cycle.
 
