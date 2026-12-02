@@ -1,0 +1,12 @@
+{
+  "title": "PWM: dimming LEDs",
+  "summary": "Pulse-width modulation: fake an analog level by switching fast.",
+  "top": "dimmer",
+  "edit": ["pwm.v"],
+  "check": {"tb": "check/tb.sv", "sources": ["pwm.v"]},
+  "hints": [
+    "Use a free-running WIDTH-bit counter: `always @(posedge clk) counter <= counter + 1;`. It goes 0, 1, ..., 2^WIDTH - 1 and wraps by itself.",
+    "Compare: the output is high while the counter is below `duty`. With duty = 3, it's high for counter = 0, 1, 2: three cycles out of every 2^WIDTH.",
+    "`always @(posedge clk) begin counter <= counter + 1'b1; out <= (counter < duty); end` is the whole thing. Registering `out` keeps it glitch-free."
+  ]
+}

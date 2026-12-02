@@ -1,0 +1,15 @@
+{
+  "title": "Overlay: a picture on top of video",
+  "summary": "A sprite from a ROM, scaled and drawn over the background, with transparency.",
+  "top": "overlay",
+  "edit": ["sprite.v"],
+  "copy": ["lessons/11-animation/solution/bouncer.v", "lessons/09-video-timing/solution/video_timing.v",
+           "hdl/hdmi-colorbars-pynq-z2/hdmi_clocks.v", "hdl/hdmi-colorbars-pynq-z2/tmds_encoder.v",
+           "hdl/hdmi-colorbars-pynq-z2/tmds_serializer.v", "lessons/common/hdmi_out.v"],
+  "check": {"tb": "check/tb.sv", "sources": ["sprite.v"]},
+  "hints": [
+    "First the square: `in_square` is 1 when x is in sprite_x .. sprite_x + 63 and y in sprite_y .. sprite_y + 63. Then the offsets `dx = x - sprite_x` and `dy = y - sprite_y` are 0..63 inside it.",
+    "Each image pixel covers 4 x 4 screen pixels, so the image column is dx / 4 = `dx[5:2]` and the row is `dy[5:2]`. Pixel number `row * 16 + column` is just `{row, column}`: 4 bits each, 8 bits in all.",
+    "`wire [1:0] code = image[{row, col}];` then `if (!in_square || code == 0) rgb = background; else rgb = palette colour 1, 2 or 3`, using a case on `code`."
+  ]
+}

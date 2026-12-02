@@ -1,0 +1,12 @@
+{
+  "title": "Wires: switches to LEDs",
+  "summary": "Modules, ports and assign: connect inputs straight to outputs.",
+  "top": "wires",
+  "edit": ["wires.v"],
+  "check": {"tb": "check/tb.sv", "sources": ["wires.v"]},
+  "hints": [
+    "Each `assign` drives one output, forever. You can write one line per LED, like `assign led[0] = sw[0];`, four lines in all.",
+    "You can also drive all four LEDs at once with a concatenation. `{a, b}` glues signals together, and the leftmost one ends up in the highest bits: `assign led = {btn[3], btn[2], sw[1], sw[0]};`",
+    "A range picks several bits at once: `btn[3:2]` is the 2-bit value made of BTN3 and BTN2, so `assign led = {btn[3:2], sw};` does it in one line."
+  ]
+}

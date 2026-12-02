@@ -1,0 +1,12 @@
+{
+  "title": "Debouncing",
+  "summary": "Real buttons bounce. Filter them with a counter, as a reusable module.",
+  "top": "debounced_counter",
+  "edit": ["debounce.v"],
+  "check": {"tb": "check/tb.sv", "sources": ["debounce.v", "debounced_counter.v"]},
+  "hints": [
+    "Keep the synchronizer from lesson 5 at the front: `in_meta <= in; in_sync <= in_meta;`. The rest of the module only looks at `in_sync`.",
+    "Compare `in_sync` with `out`. While they're equal there's nothing to do, so keep `stable` at 0. While they differ, count up. If they differ for STABLE_CYCLES cycles in a row, copy `in_sync` to `out`.",
+    "In code: `if (in_sync == out) stable <= 0; else if (stable == STABLE_CYCLES - 1) begin out <= in_sync; stable <= 0; end else stable <= stable + 1;`"
+  ]
+}

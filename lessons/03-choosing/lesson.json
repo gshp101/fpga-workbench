@@ -1,0 +1,12 @@
+{
+  "title": "Choosing: multiplexers and case",
+  "summary": "The ?: operator, always @(*) blocks and case statements.",
+  "top": "chooser",
+  "edit": ["chooser.v"],
+  "check": {"tb": "check/tb.sv", "sources": ["chooser.v"]},
+  "hints": [
+    "Write one `always @(*)` block for the LEDs and one for the colour, each starting with a default value: `led = 4'b0000;` and `color = 3'b000;`. Then a `case (sw)` sets the one thing that differs.",
+    "Inside `case (sw)`, each branch looks like `2'd2: led = 4'b0100;`. After the case, `if (btn[0]) led = 4'b1111;` overrides it, because the last assignment in the block wins.",
+    "The colour bits are {blue, green, red}, so red is `3'b001`, green `3'b010`, blue `3'b100` and white `3'b111`. Finish with `assign rgb = {3'b000, color};` so LD5 stays off."
+  ]
+}

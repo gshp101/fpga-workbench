@@ -1,0 +1,12 @@
+{
+  "title": "Buttons: synchronizers and edges",
+  "summary": "Bring a button safely into the clock domain and react once per press.",
+  "top": "press_counter",
+  "edit": ["press_counter.v"],
+  "check": {"tb": "check/tb.sv", "sources": ["press_counter.v"]},
+  "hints": [
+    "Synchronizer: two 4-bit registers in a row, `always @(posedge clk) begin btn_meta <= btn; btn_sync <= btn_meta; end`. From here on, use only `btn_sync`.",
+    "Edge detector: one more register `btn_last <= btn_sync;` remembers the previous cycle. Then `wire [3:0] pressed = btn_sync & ~btn_last;` is 1 for exactly one cycle when a button goes down.",
+    "The counter: `if (btn_sync[3]) count <= 0; else if (pressed[0]) count <= count + 1; else if (pressed[1]) count <= count - 1;`. Test the reset button first so it wins."
+  ]
+}
