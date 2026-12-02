@@ -14,6 +14,10 @@
     in {
       devShells = forAll (pkgs: {
         default = pkgs.mkShell { packages = [ (python pkgs) pkgs.verilator ]; };
+        # Just Verilator (plus the C++ compiler mkShell brings), for the IDE's
+        # Simulate and lesson Check.  Kept out of ./toolchain on purpose; see
+        # toolchain/PATCHES.md.
+        sim = pkgs.mkShell { packages = [ pkgs.verilator ]; };
       });
     };
 }

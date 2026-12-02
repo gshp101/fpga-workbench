@@ -48,3 +48,9 @@ def test_programmer_failures_are_errors():
     assert tools.classify("RuntimeError: PL not found on the JTAG chain") == "error"
     assert tools.classify("DONE stayed low: not configured") == "error"
     assert tools.classify("DONE is high: configured!") is None
+
+
+def test_sim_command_uses_sim_shell_without_verilator_on_path():
+    argv = tools.sim_command(["verilator", "--version"], environ={"PATH": "/usr/bin:/bin"})
+    assert argv[:3] == ["nix", "develop", f"{tools.REPO}#sim"]
+    assert argv[-2:] == ["verilator", "--version"]

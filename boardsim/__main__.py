@@ -4,7 +4,8 @@
     python -m boardsim hdl/hdmi-colorbars-pynq-z2 --frames 1 --png bars.png
     python -m boardsim my-project --sw 0=1 --btn 2=1 --ms 5 --vcd waves.vcd
 
-Run it where verilator is on PATH (inside `nix develop ./toolchain`).
+Run it where verilator is on PATH (inside `nix develop` or `nix develop .#sim`
+at the repository root).
 It builds the simulator, runs it as fast as it can (no real-time limit) and
 prints the LEDs; with --png it saves the last HDMI frame.
 """

@@ -72,6 +72,16 @@ def program_command(bitfile: Path, programmer="jtagprog"):
     return [sys.executable, "-u", str(JTAGPROG / "program.py"), str(bitfile)], False
 
 
+def sim_command(argv, environ=os.environ):
+    """Run a Verilator command line.  Verilator comes from the repository's own
+    `sim` shell (flake.nix at the root), not the toolchain shell, so a Verilator
+    problem can never stop Build.  If verilator is already on PATH (e.g. the IDE
+    was started inside `nix develop`), it is used directly."""
+    if which("verilator", environ):
+        return list(argv)
+    return ["nix", "develop", f"{REPO}#sim", "--command"] + list(argv)
+
+
 def scan_command():
     return [sys.executable, "-u", str(JTAGPROG / "scan.py")]
 

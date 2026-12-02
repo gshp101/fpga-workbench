@@ -75,11 +75,11 @@ Nix flakes only see files that git tracks, so after adding new files under
 ### 3. Build the FPGA toolchain (once)
 
 ```sh
-nix develop ./toolchain --command bash -c 'yosys -V && nextpnr-himbaechel --version && verilator --version && which nextpnr-xilinx fasm2frames xc7frames2bit'
+nix develop ./toolchain --command bash -c 'yosys -V && nextpnr-himbaechel --version && which nextpnr-xilinx fasm2frames xc7frames2bit'
 ```
 
 The first run builds nextpnr, prjxray and the FASM tools from source; later
-runs start in seconds. It should print the yosys, nextpnr and Verilator
+runs start in seconds. It should print the yosys and nextpnr
 versions and three paths. (`nextpnr-xilinx` is a wrapper that needs a chip database, so
 ask `nextpnr-himbaechel`, the real binary, for the version.) You can skip this step and let the IDE do it on your
 first Build, but the IDE's output is quieter while Nix works, so the first
@@ -169,9 +169,9 @@ seconds.
   and the **HDMI Monitor** panel shows what HDMI OUT sends. It runs slower
   than the real chip (blinky at ~1/10 speed, HDMI at ~1 picture a second).
   **Record** saves a waveform (`waves.vcd`) and opens it in the viewer;
-  double-click any `.vcd` to open it. If the IDE was open while you updated the
-  repository, use **Build ▸ Reload Toolchain Environment** once so the
-  toolchain shell picks up Verilator. Details in `boardsim/README.md`.
+  double-click any `.vcd` to open it. Verilator comes from the repository's own
+  `sim` Nix shell (`nix develop .#sim`), separate from the FPGA toolchain, so
+  the first Simulate may take a minute while Nix downloads it. Details in `boardsim/README.md`.
 - **Lessons** (the tab next to Project): a course of twelve exercises, from
   switches and LEDs to drawing a sprite over video. **Start Lesson** copies a
   starting project to `my-lessons/`, **Check** (⌘⇧C) tests your answer in a

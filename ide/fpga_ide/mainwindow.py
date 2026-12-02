@@ -607,7 +607,7 @@ class MainWindow(QMainWindow):
     # ---- the simulator -------------------------------------------------------
     #
     # Simulate = write the wrapper (boardsim/build.py), compile the design
-    # with Verilator inside the toolchain shell, then start the program it
+    # with Verilator (from the repository's `sim` Nix shell, see tools.sim_command), then start the program it
     # made in the Board panel. See boardsim/README.md.
 
     def simulate(self):
@@ -629,7 +629,8 @@ class MainWindow(QMainWindow):
                 self.log.append_line("On the simulated board: " + ", ".join(
                     f"{label} = {port}" for label, port in wrapper.used.items()), INFO_COLOR)
 
-        self._run(("Build simulator (Verilator)", simbuild.verilator_command(project), True, start))
+        self._run(("Build simulator (Verilator)", tools.sim_command(simbuild.verilator_command(project)),
+                   False, start))
         # _run clears the problem list, so add the wrapper's warnings after it.
         for w in wrapper.warnings:
             self._on_tool_line("Warning: " + w)
@@ -665,7 +666,8 @@ class MainWindow(QMainWindow):
             self._finish_check()
             return
         lesson_check.prepare(work)
-        self._run(("Compile checker (Verilator)", lesson_check.compile_command(lesson, work), True, None, work),
+        self._run(("Compile checker (Verilator)", tools.sim_command(lesson_check.compile_command(lesson, work)),
+                   False, None, work),
                   (f"Check lesson {lesson.number}", lesson_check.run_command(work), False,
                    self._finish_check, work))
 
