@@ -1,6 +1,6 @@
-"""The IDE window: project files on the left, editors in the middle, tool
-output and problems at the bottom, the simulated board and HDMI monitor on the
-right, Build / Program / Simulate on the toolbar."""
+"""The IDE window: project files and lessons on the left, editors in the
+middle, tool output and problems at the bottom, the simulated board and HDMI
+monitor on the right, Build / Program / Simulate on the toolbar."""
 
 import os
 from pathlib import Path
@@ -17,10 +17,13 @@ from PySide6.QtWidgets import (
 
 from . import tools
 from .editor import CodeEditor
+from .lessonpanel import LessonPanel
 from .runner import EnvCapture, Runner
 from .simpanel import MonitorView, SimPanel
 from .waveview import WaveView
 from boardsim import build as simbuild
+from lessons import catalog as lesson_catalog
+from lessons import check as lesson_check
 
 ERROR_COLOR = QColor("#e5484d")
 WARN_COLOR = QColor("#d98c1a")
@@ -75,6 +78,8 @@ class MainWindow(QMainWindow):
         self.env_capture.done.connect(self._on_env_ready)
         self._pending = []           # steps queued behind the current one
         self._waiting_for_env = []   # steps waiting for the toolchain env
+        self._checking = None        # the Lesson being checked, while a check runs
+        self._check_lines = []       # the checker's output so far
 
         self._build_ui()
         self.resize(1200, 800)
@@ -85,6 +90,11 @@ class MainWindow(QMainWindow):
         start = project or self.settings.value("project") or tools.TEMPLATE
         if Path(start).is_dir():
             self.open_project(Path(start))
+        # New to the IDE, or working on a lesson: show the Lessons tab.
+        if self.lesson_panel.current() is not None and (
+                not self.settings.value("lessons_seen") or self._project_lesson() is not None):
+            self.lessons_dock.raise_()
+        self.settings.setValue("lessons_seen", 1)
         self._update_actions()
 
     # ---- UI ----------------------------------------------------------------
@@ -106,7 +116,7 @@ class MainWindow(QMainWindow):
         self.fs = QFileSystemModel(self)
         self.fs.setFilter(QDir.Filter.AllDirs | QDir.Filter.Files | QDir.Filter.NoDotAndDotDot)
         self.fs.setNameFilters(["*.v", "*.sv", "*.vh", "*.svh", "*.xdc", "Makefile", "*.mk",
-                                "*.md", "*.txt", "*.bit", "*.py", "*.tcl", "*.vcd"])
+                                "*.md", "*.txt", "*.bit", "*.py", "*.tcl", "*.vcd", "*.mem"])
         self.fs.setNameFilterDisables(False)
         self.tree = QTreeView()
         self.tree.setModel(self.fs)
@@ -118,6 +128,20 @@ class MainWindow(QMainWindow):
         dock.setObjectName("project")
         dock.setWidget(self.tree)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, dock)
+        project_dock = dock
+
+        # Lessons, in a tab next to the project files (lessons/ and lessonpanel.py)
+        work = os.environ.get("FPGA_LESSONS_WORK")     # tests point this at a temp folder
+        self.lesson_panel = LessonPanel(Path(work) if work else lesson_catalog.WORK)
+        self.lesson_panel.open_project.connect(self.open_lesson_project)
+        self.lesson_panel.open_solution.connect(self.open_solution)
+        self.lesson_panel.check_requested.connect(self.check_lesson)
+        self.lessons_dock = QDockWidget("Lessons", self)
+        self.lessons_dock.setObjectName("lessons")
+        self.lessons_dock.setWidget(self.lesson_panel)
+        self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.lessons_dock)
+        self.tabifyDockWidget(project_dock, self.lessons_dock)
+        self.resizeDocks([project_dock], [380], Qt.Orientation.Horizontal)
 
         # Output + problems
         self.log = LogView()
@@ -185,6 +209,12 @@ class MainWindow(QMainWindow):
         self.a_sim_record = act("Record Waveform / Stop Recording", lambda: self.sim_panel.toggle_record(),
                                 "Ctrl+Shift+W")
         self.a_open_wave = act("Open Waveform…", self.choose_waveform)
+
+        self.a_check = act("Check My Work", lambda: self.lesson_panel.request_check(), "Ctrl+Shift+C",
+                           "SP_DialogApplyButton")
+        self.a_hint = act("Next Hint", lambda: self.lesson_panel.show_next_hint(), "Ctrl+Shift+H")
+        self.a_solution = act("Show Solution…", lambda: self.lesson_panel.show_solution())
+        self.a_start_over = act("Start This Lesson Over…", lambda: self.lesson_panel.start_over())
         self.programmer_group = QActionGroup(self)
         current = self.settings.value("programmer", "jtagprog")
         self.programmer_actions = {}
@@ -216,12 +246,17 @@ class MainWindow(QMainWindow):
                   self.a_sim_record, self.a_open_wave, None,
                   self.board_dock.toggleViewAction(), self.monitor_dock.toggleViewAction()):
             m.addSeparator() if a is None else m.addAction(a)
+        m = self.menuBar().addMenu("&Lessons")
+        show = self.lessons_dock.toggleViewAction()
+        show.setText("Show Lessons")
+        for a in (show, None, self.a_check, self.a_hint, self.a_solution, None, self.a_start_over):
+            m.addSeparator() if a is None else m.addAction(a)
 
         tb = self.addToolBar("Main")
         tb.setObjectName("main")
         tb.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         for a in (self.a_open_project, self.a_save, None, self.a_build, self.a_program,
-                  self.a_scan, self.a_simulate, self.a_stop):
+                  self.a_scan, self.a_simulate, self.a_stop, None, self.a_check):
             tb.addSeparator() if a is None else tb.addAction(a)
 
         self.status_tc = QLabel("toolchain: not loaded")
@@ -237,6 +272,7 @@ class MainWindow(QMainWindow):
             a.setEnabled(sim_on)
         self.a_sim_restart.setEnabled(self.sim_panel.b_restart.isEnabled())
         self.a_scan.setEnabled(not busy)
+        self.a_check.setEnabled(not busy and self.lesson_panel.current() is not None)
         self.a_stop.setEnabled(busy)
         self.a_new_file.setEnabled(has_project)
         ed = self.current_editor()
@@ -260,7 +296,28 @@ class MainWindow(QMainWindow):
             if candidate.exists():
                 self.open_file(candidate)
                 break
+        self.lesson_panel.select_for_project(path)
         self._update_actions()
+
+    def _project_lesson(self):
+        """The lesson whose my-lessons/ folder is the open project, or None."""
+        return self.lesson_panel.select_for_project(self.project_dir) if self.project_dir else None
+
+    def open_lesson_project(self, path, files):
+        if self.project_dir is None or Path(path).resolve() != self.project_dir:
+            self.open_project(path)
+        if self.project_dir == Path(path).resolve():   # (the user may have cancelled)
+            for f in files:
+                self.open_file(f)
+
+    def open_solution(self, path):
+        """A lesson's reference solution, read-only, in its own tab."""
+        ed = self.open_file(path)
+        if isinstance(ed, CodeEditor):
+            ed.setReadOnly(True)
+            i = self.tabs.indexOf(ed)
+            self.tabs.setTabText(i, f"{Path(path).name} (solution)")
+            self.tabs.setTabToolTip(i, f"Reference solution, read-only: {path}")
 
     def choose_project(self):
         start = str(self.project_dir.parent if self.project_dir else tools.HDL)
@@ -421,7 +478,8 @@ class MainWindow(QMainWindow):
         if not self._pending:
             self._update_actions()
             return
-        title, argv, needs_env, _ = self._pending[0]
+        title, argv, needs_env = self._pending[0][:3]
+        cwd = self._pending[0][4] if len(self._pending[0]) > 4 else (self.project_dir or tools.REPO)
         if needs_env and self.toolchain_env is None:
             self._load_toolchain()
             return
@@ -430,14 +488,18 @@ class MainWindow(QMainWindow):
             self.log.append_line(f"error: {argv[0]} is not in the toolchain shell. If you just "
                                  "updated the repository, use Build ▸ Reload Toolchain Environment.",
                                  ERROR_COLOR)
-            self._pending = []
-            self._update_actions()
+            self._steps_failed()
             return
         self.log.append_line(f"▶ {title}:  {' '.join(argv)}", INFO_COLOR, bold=True)
-        self.runner.start(argv, self.project_dir or tools.REPO, env)
+        self.runner.start(argv, cwd, env)
         self._update_actions()
 
     def _on_tool_line(self, line):
+        if self._checking is not None:
+            self._check_lines.append(line)
+            if line.startswith("FAIL "):
+                self.log.append_line(line, ERROR_COLOR)
+                return
         p = tools.parse_problem(line)
         color = None
         if p:
@@ -449,7 +511,8 @@ class MainWindow(QMainWindow):
         self.log.append_line(line, color)
 
     def _on_tool_finished(self, code):
-        title, _, _, on_success = self._pending.pop(0)
+        step = self._pending.pop(0)
+        title, on_success = step[0], step[3]
         if code == 0:
             self.log.append_line(f"✔ {title} finished", INFO_COLOR, bold=True)
             if on_success:
@@ -457,8 +520,7 @@ class MainWindow(QMainWindow):
             self._next_step()
         else:
             self.log.append_line(f"✖ {title} failed (exit code {code})", ERROR_COLOR, bold=True)
-            self._pending = []
-            self._update_actions()
+            self._steps_failed()
         errors = sum(1 for i in range(self.problems.count())
                      if self.problems.item(i).text().startswith("✖"))
         self.bottom.setTabText(1, f"Problems ({errors})" if errors else "Problems")
@@ -467,6 +529,13 @@ class MainWindow(QMainWindow):
         file, line = item.data(Qt.ItemDataRole.UserRole)
         if file:
             self.open_location(file, line)
+
+    def _steps_failed(self):
+        """A step failed (or couldn't start): drop the ones queued behind it."""
+        self._pending = []
+        if self._checking is not None:
+            self._finish_check()
+        self._update_actions()
 
     def stop(self):
         self._pending = self._pending[:1]   # finish handler pops the current one
@@ -495,7 +564,8 @@ class MainWindow(QMainWindow):
             for ln in err.strip().splitlines()[-15:]:
                 self.log.append_line("  " + ln, ERROR_COLOR)
             self.log.append_line("See README.md, section 'Install the FPGA toolchain'.", ERROR_COLOR)
-            self._pending = []
+            self._steps_failed()
+            return
         else:
             self.toolchain_env = env
             self.status_tc.setText("toolchain: ready")
@@ -573,3 +643,38 @@ class MainWindow(QMainWindow):
         f, _ = QFileDialog.getOpenFileName(self, "Open Waveform", start, "Waveforms (*.vcd)")
         if f:
             self.open_file(Path(f))
+
+    # ---- lessons -----------------------------------------------------------------
+    #
+    # Check = compile the lesson's checker (lessons/NN-name/check/tb.sv) with
+    # your files using Verilator, inside the toolchain shell, then run it in
+    # your lesson folder and read what it prints (lessons/check.py).
+
+    def check_lesson(self, lesson):
+        if self.runner.busy() or self.env_capture.proc is not None:
+            return
+        work = lesson.work_dir(self.lesson_panel.work)
+        self.save_all()
+        self._checking = lesson
+        self._check_lines = []
+        self.lesson_panel.check_started()
+        missing = lesson_check.missing_sources(lesson, work)
+        if missing:
+            self._check_lines = ["RESULT FAIL missing file(s) in my-lessons/" + lesson.id + ": "
+                                 + ", ".join(missing)]
+            self._finish_check()
+            return
+        lesson_check.prepare(work)
+        self._run(("Compile checker (Verilator)", lesson_check.compile_command(lesson, work), True, None, work),
+                  (f"Check lesson {lesson.number}", lesson_check.run_command(work), False,
+                   self._finish_check, work))
+
+    def _finish_check(self):
+        lesson, self._checking = self._checking, None
+        result = lesson_check.parse(self._check_lines)
+        if not result.finished and not any(ln.startswith("TEST ") for ln in self._check_lines):
+            result.summary = "your design didn't compile; see the Problems tab"
+        self.lesson_panel.show_result(lesson, result)
+        if result.passed:
+            self.log.append_line(f"✔ Lesson {lesson.number} passed: {result.summary}", INFO_COLOR, bold=True)
+        self._update_actions()

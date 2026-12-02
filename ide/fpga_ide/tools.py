@@ -25,7 +25,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 TEXT_SUFFIXES = {".v", ".sv", ".vh", ".svh", ".xdc", ".mk", ".md", ".txt",
-                 ".py", ".tcl", ".json", ".yaml", ".yml", ".nix", ".sh"}
+                 ".py", ".tcl", ".json", ".yaml", ".yml", ".nix", ".sh", ".mem"}
 
 
 def is_text_file(path: Path):

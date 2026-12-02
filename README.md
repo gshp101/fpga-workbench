@@ -9,6 +9,7 @@ Everything for learning FPGA design on a Mac with the **TUL PYNQ-Z2**
 |---|---|
 | `ide/` | A small IDE written in Python + PySide6 (Qt): project files, Verilog/XDC editor, **Build**, **Program**, **Scan**, **Simulate**, clickable errors, waveform viewer |
 | `boardsim/` | A virtual PYNQ-Z2: Verilator runs your design while the IDE shows the LEDs, buttons, switches and a monitor on HDMI OUT (see `boardsim/README.md`) |
+| `lessons/` | Twelve guided exercises, from wiring LEDs to drawing over video, checked automatically in the IDE's **Lessons** tab (see `lessons/README.md`) |
 | `jtagprog/` | Our own JTAG programmer (pyftdi, FT2232H MPSSE): `scan.py` lists the chain, `program.py` loads a `.bit` |
 | `toolchain/` | The open-source openXC7 toolchain (yosys + nextpnr-xilinx + prjxray) as a Nix flake, patched for Apple Silicon (see `toolchain/PATCHES.md`) |
 | `hdl/` | FPGA projects. `blinky-pynq-z2/` is the first one and the template for new ones; `hdmi-colorbars-pynq-z2/` sends a test picture out of HDMI OUT. `openXC7.mk` holds the shared build rules |
@@ -171,6 +172,11 @@ seconds.
   double-click any `.vcd` to open it. If the IDE was open while you updated the
   repository, use **Build ▸ Reload Toolchain Environment** once so the
   toolchain shell picks up Verilator. Details in `boardsim/README.md`.
+- **Lessons** (the tab next to Project): a course of twelve exercises, from
+  switches and LEDs to drawing a sprite over video. **Start Lesson** copies a
+  starting project to `my-lessons/`, **Check** (⌘⇧C) tests your answer in a
+  simulator and says what's wrong, and **Hint** and **Solution…** help when
+  you're stuck. Details in `lessons/README.md`.
 - **File ▸ New Project** copies the blinky project under a new name (renaming
   the module, files and Makefile), so every new design starts from one that
   builds.
@@ -193,6 +199,7 @@ blinky.v ──yosys──▶ blinky.json ──nextpnr-xilinx──▶ blinky.f
 | `mainwindow.py` | The window, menus, toolbar, and the step runner that chains Build → Program |
 | `runner.py` | Runs one tool at a time with QProcess and streams its output |
 | `simpanel.py` | The simulated board, the HDMI monitor and the Run/Pause/Record controls |
+| `lessonpanel.py` | The Lessons tab (the lessons themselves and their checker are in `lessons/`) |
 | `waveview.py` | The waveform (.vcd) viewer |
 | `editor.py` | The code editor (line numbers, indentation) |
 | `highlight.py` | Verilog, XDC and Makefile syntax colours |
