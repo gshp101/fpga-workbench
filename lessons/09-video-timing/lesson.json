@@ -1,0 +1,14 @@
+{
+  "title": "Video timing",
+  "summary": "Make the 640x480 raster: pixel and line counters, sync pulses, blanking.",
+  "top": "timing_test",
+  "edit": ["video_timing.v"],
+  "copy": ["hdl/hdmi-colorbars-pynq-z2/hdmi_clocks.v", "hdl/hdmi-colorbars-pynq-z2/tmds_encoder.v",
+           "hdl/hdmi-colorbars-pynq-z2/tmds_serializer.v", "lessons/common/hdmi_out.v"],
+  "check": {"tb": "check/tb.sv", "sources": ["video_timing.v"]},
+  "hints": [
+    "The counters are lesson 4's counter, twice. x counts 0..H_TOTAL-1 every clock. y counts 0..V_TOTAL-1, but only steps on the clock where x wraps from H_TOTAL-1 to 0.",
+    "`always @(posedge clk) if (reset) begin x <= 0; y <= 0; end else if (x == H_TOTAL - 1) begin x <= 0; y <= (y == V_TOTAL - 1) ? 0 : y + 1; end else x <= x + 1;`",
+    "The rest is comparisons. `de = (x < H_VISIBLE) && (y < V_VISIBLE)`. The hsync pulse starts after the visible pixels and the front porch, so it covers x from H_VISIBLE + H_FRONT up to (not including) H_VISIBLE + H_FRONT + H_SYNC. It is active low, so invert: `hsync = ~(in that range)`. vsync is the same with the V_ numbers and y."
+  ]
+}

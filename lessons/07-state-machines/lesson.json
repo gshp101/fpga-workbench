@@ -1,0 +1,13 @@
+{
+  "title": "State machines: a combination lock",
+  "summary": "States, transitions and outputs: the pattern behind every controller.",
+  "top": "combo_lock",
+  "edit": ["lock_fsm.v"],
+  "copy": ["lessons/06-debounce/solution/debounce.v"],
+  "check": {"tb": "check/tb.sv", "sources": ["lock_fsm.v"]},
+  "hints": [
+    "In each state there are three cases: nothing pressed (stay), the right button pressed (move on), any other button pressed (back to GOT0). Test `press == 4'b0000` first so 'nothing pressed' stays put.",
+    "One state written out: `GOT1: if (press == 4'b0100) state <= GOT2; else if (press != 0) state <= GOT0;`. BTN2 is bit 2, so its press is `4'b0100`.",
+    "The outputs depend only on the state, so they can be a separate `always @(*)` with a `case (state)`: GOT0 -> 4'b0000, GOT1 -> 4'b0001, GOT2 -> 4'b0011, GOT3 -> 4'b0111, OPEN -> 4'b1111, and `assign unlocked = (state == OPEN);`."
+  ]
+}

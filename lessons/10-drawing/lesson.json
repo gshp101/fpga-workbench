@@ -1,0 +1,15 @@
+{
+  "title": "Drawing with x and y",
+  "summary": "A picture is a function of (x, y): checkerboards, circles, gradients.",
+  "top": "drawing",
+  "edit": ["pattern.v"],
+  "copy": ["lessons/09-video-timing/solution/video_timing.v",
+           "hdl/hdmi-colorbars-pynq-z2/hdmi_clocks.v", "hdl/hdmi-colorbars-pynq-z2/tmds_encoder.v",
+           "hdl/hdmi-colorbars-pynq-z2/tmds_serializer.v", "lessons/common/hdmi_out.v"],
+  "check": {"tb": "check/tb.sv", "sources": ["pattern.v"]},
+  "hints": [
+    "Checkerboard: the square a pixel is in is (x / 32, y / 32), and dividing by 32 is just dropping the low 5 bits. A square is white when its column and row are both even or both odd: `x[5] == y[5]`.",
+    "Circle: work out dx = x - 320 and dy = y - 240 as *signed* values wider than x (11 bits, so -320 fits): `wire signed [10:0] dx = $signed({1'b0, x}) - 11'sd320;`. Then `dx * dx + dy * dy < 100 * 100`; give the sum 21 bits or more.",
+    "Gradient: y / 2 is `y[8:1]` (drop the lowest bit). Every channel the same gives grey: `{y[8:1], y[8:1], y[8:1]}`."
+  ]
+}

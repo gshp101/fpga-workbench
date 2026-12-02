@@ -1,0 +1,12 @@
+{
+  "title": "Clocks and counters",
+  "summary": "Flip-flops, always @(posedge clk), <= and parameters: count exactly 4 times a second.",
+  "top": "ticker",
+  "edit": ["ticker.v"],
+  "check": {"tb": "check/tb.sv", "sources": ["ticker.v"]},
+  "hints": [
+    "You need two registers: a fast counter `cycles` that goes 0, 1, ..., TICKS-1 and back to 0, and the 4-bit `count` that goes up by one each time `cycles` wraps.",
+    "Both registers live in the same `always @(posedge clk)` block: `if (cycles == TICKS - 1) begin cycles <= 0; count <= count + 1; end else cycles <= cycles + 1;`",
+    "Don't forget `assign led = count;`. A 4-bit register wraps from 15 to 0 by itself, just like an unsigned integer overflowing."
+  ]
+}

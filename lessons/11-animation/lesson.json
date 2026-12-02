@@ -1,0 +1,15 @@
+{
+  "title": "Animation: a bouncing box",
+  "summary": "Change the picture once per frame: position registers and a frame tick.",
+  "top": "animation",
+  "edit": ["bouncer.v"],
+  "copy": ["lessons/09-video-timing/solution/video_timing.v",
+           "hdl/hdmi-colorbars-pynq-z2/hdmi_clocks.v", "hdl/hdmi-colorbars-pynq-z2/tmds_encoder.v",
+           "hdl/hdmi-colorbars-pynq-z2/tmds_serializer.v", "lessons/common/hdmi_out.v"],
+  "check": {"tb": "check/tb.sv", "sources": ["bouncer.v"]},
+  "hints": [
+    "Everything happens in one `always @(posedge clk)`: `if (reset) begin ...start values... end else if (frame && !pause) begin ...move... end`. Without the `frame &&`, the box would move 25 million times a second.",
+    "x and y are independent: write the x part, then copy it for y with MAX_Y. Moving right: `if (box_x + SPEED >= MAX_X) begin box_x <= MAX_X; right <= 0; end else box_x <= box_x + SPEED;`",
+    "Moving left is the mirror image: `if (box_x <= SPEED) begin box_x <= 0; right <= 1; end else box_x <= box_x - SPEED;`. Testing `<= SPEED` instead of `box_x - SPEED < 0` avoids negative numbers, which an unsigned register can't hold."
+  ]
+}

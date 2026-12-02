@@ -1,0 +1,12 @@
+{
+  "title": "Logic gates",
+  "summary": "AND, OR, XOR, NOT, and doing them to a whole bus at once.",
+  "top": "gates",
+  "edit": ["gates.v"],
+  "check": {"tb": "check/tb.sv", "sources": ["gates.v"]},
+  "hints": [
+    "First compute the four results into a 4-bit wire, then decide whether to invert it: `wire [3:0] result = {..., ..., ..., ...};` (remember the leftmost item is bit 3).",
+    "`&btn` (with nothing on the left of the `&`) ANDs together every bit of `btn`: it is 1 only when all four buttons are pressed.",
+    "XOR with 1 flips a bit and XOR with 0 leaves it alone. `{4{sw[0]}}` repeats SW0 four times, so `result ^ {4{sw[0]}}` inverts all four bits only while SW0 is on."
+  ]
+}
