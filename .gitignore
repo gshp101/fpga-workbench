@@ -16,3 +16,5 @@ __pycache__/
 result
 result-*
 .DS_Store
+# lesson checker builds
+check_build/
