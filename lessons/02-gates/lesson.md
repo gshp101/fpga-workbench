@@ -7,12 +7,12 @@ and that each one becomes a tiny piece of hardware.
 
 Every digital circuit is built from a handful of operations on single bits:
 
-| Gate | Verilog | is 1 when |
-|---|---|---|
-| NOT | `~a` | a is 0 |
-| AND | `a & b` | both are 1 |
-| OR | `a \| b` | either is 1 |
-| XOR | `a ^ b` | exactly one is 1 (they differ) |
+```verilog
+~a        // NOT: 1 when a is 0
+a & b     // AND: 1 when both are 1
+a | b     // OR:  1 when either is 1
+a ^ b     // XOR: 1 when exactly one is 1 (they differ)
+```
 
 They look like C's bitwise operators, and on a bus they work the same way,
 bit by bit: `4'b1100 & 4'b1010` is `4'b1000`.
