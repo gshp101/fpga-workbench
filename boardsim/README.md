@@ -19,7 +19,7 @@ HDMI OUT.
 | SW0, SW1 | click to flip |
 | HDMI OUT | the TMDS pins are decoded like a monitor does (see below) |
 | HDMI OUT hot-plug detect | click the connector to unplug/plug the monitor |
-| PLL, MMCM, BUFG, OSERDESE2, ODDR, IBUF/OBUF(DS) | simulation models in `models/xilinx_cells.v` |
+| PLL, MMCM, BUFG, OSERDESE2, ODDR, IDDR, IDELAYE2, IBUF/OBUF(DS), IOBUF | simulation models in `models/xilinx_cells.v` |
 
 Not simulated (yet): HDMI IN, the Arduino/Pmod/Raspberry Pi headers, the
 audio codec, and everything on the ARM side of the Zynq (DDR memory, UART,
