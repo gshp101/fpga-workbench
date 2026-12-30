@@ -12,7 +12,7 @@ Everything for learning FPGA design on a Mac with the **TUL PYNQ-Z2**
 | `lessons/` | Twelve guided exercises, from wiring LEDs to drawing over video, checked automatically in the IDE's **Lessons** tab (see `lessons/README.md`) |
 | `jtagprog/` | Our own JTAG programmer (pyftdi, FT2232H MPSSE): `scan.py` lists the chain, `program.py` loads a `.bit` |
 | `toolchain/` | The open-source openXC7 toolchain (yosys + nextpnr-xilinx + prjxray) as a Nix flake, patched for Apple Silicon (see `toolchain/PATCHES.md`) |
-| `hdl/` | FPGA projects. `blinky-pynq-z2/` is the first one and the template for new ones; `hdmi-colorbars-pynq-z2/` sends a test picture out of HDMI OUT. `openXC7.mk` holds the shared build rules |
+| `hdl/` | FPGA projects. `blinky-pynq-z2/` is the first one and the template for new ones; `hdmi-colorbars-pynq-z2/` sends a test picture out of HDMI OUT; `hdmi-passthrough-pynq-z2/` passes HDMI IN through to HDMI OUT. `openXC7.mk` holds the shared build rules |
 
 Everything runs natively on Apple Silicon; no Vivado, VM or Docker.
 

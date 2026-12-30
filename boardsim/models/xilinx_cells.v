@@ -60,6 +60,14 @@ module IBUF #(parameter IBUF_LOW_PWR = "TRUE", parameter IOSTANDARD = "DEFAULT")
 module OBUF #(parameter IOSTANDARD = "DEFAULT", parameter SLEW = "SLOW", parameter DRIVE = 12)
     (input wire I, output wire O); assign O = I; endmodule
 
+// A two-way pin. T = 1 lets go of the wire, T = 0 drives I onto it.
+module IOBUF #(parameter IBUF_LOW_PWR = "TRUE", parameter IOSTANDARD = "DEFAULT",
+               parameter SLEW = "SLOW", parameter DRIVE = 12)
+    (inout wire IO, output wire O, input wire I, input wire T);
+    assign IO = T ? 1'bz : I;
+    assign O  = IO;
+endmodule
+
 // Differential pins: the pair is just a signal and its inverse.
 module OBUFDS #(parameter IOSTANDARD = "DEFAULT", parameter SLEW = "SLOW")
     (input wire I, output wire O, output wire OB);
@@ -388,6 +396,69 @@ module ODDR #(
         else if (S)  q_fall <= 1'b1;
         else if (CE) q_fall <= (DDR_CLK_EDGE == "OPPOSITE_EDGE") ? (D2 ^ IS_D2_INVERTED) : d2_held;
     assign Q = C ? q_rise : q_fall;
+endmodule
+
+// ---- IDDR: two bits per clock into the fabric ---------------------------------
+//
+// D is sampled on both edges. OPPOSITE_EDGE: Q1 appears on the rising edge, Q2
+// on the falling one. SAME_EDGE: both change on the rising edge, Q2 being the
+// sample from half a clock before Q1's. SAME_EDGE_PIPELINED: both on the
+// rising edge, Q2 being the sample from half a clock *after* Q1's.
+module IDDR #(
+    parameter DDR_CLK_EDGE = "OPPOSITE_EDGE",
+    parameter [0:0] INIT_Q1 = 1'b0, parameter [0:0] INIT_Q2 = 1'b0,
+    parameter SRTYPE = "SYNC",
+    parameter [0:0] IS_C_INVERTED = 1'b0, parameter [0:0] IS_D_INVERTED = 1'b0
+) (
+    output wire Q1, output wire Q2, input wire C, input wire CE, input wire D,
+    input wire R, input wire S
+);
+    reg rise = INIT_Q1, fall = INIT_Q2, rise_held = INIT_Q1, fall_held = INIT_Q2;
+    always @(posedge C)
+        if (R)       begin rise <= 1'b0; rise_held <= 1'b0; fall_held <= 1'b0; end
+        else if (S)  begin rise <= 1'b1; rise_held <= 1'b1; fall_held <= 1'b1; end
+        else if (CE) begin rise <= D ^ IS_D_INVERTED; rise_held <= rise; fall_held <= fall; end
+    always @(negedge C)
+        if (R)       fall <= 1'b0;
+        else if (S)  fall <= 1'b1;
+        else if (CE) fall <= D ^ IS_D_INVERTED;
+    assign Q1 = (DDR_CLK_EDGE == "SAME_EDGE_PIPELINED") ? rise_held : rise;
+    assign Q2 = (DDR_CLK_EDGE == "OPPOSITE_EDGE") ? fall : fall_held;
+endmodule
+
+// ---- IDELAYE2 / IDELAYCTRL: an adjustable delay behind an input pin ------------
+//
+// Delays the signal by 0-31 steps of 1/(64 * REFCLK_FREQUENCY): 78 ps at 200
+// MHz. Modelled: IDELAY_TYPE FIXED, VARIABLE and VAR_LOAD. Not modelled: the
+// ~0.6 ns every signal takes even at step 0, and the pipeline register.
+module IDELAYE2 #(
+    parameter CINVCTRL_SEL = "FALSE", parameter DELAY_SRC = "IDATAIN",
+    parameter HIGH_PERFORMANCE_MODE = "FALSE", parameter IDELAY_TYPE = "FIXED",
+    parameter integer IDELAY_VALUE = 0, parameter PIPE_SEL = "FALSE",
+    parameter real REFCLK_FREQUENCY = 200.0, parameter SIGNAL_PATTERN = "DATA",
+    parameter [0:0] IS_C_INVERTED = 1'b0, parameter [0:0] IS_DATAIN_INVERTED = 1'b0,
+    parameter [0:0] IS_IDATAIN_INVERTED = 1'b0
+) (
+    output wire [4:0] CNTVALUEOUT, output reg DATAOUT = 1'b0,
+    input  wire C, input wire CE, input wire CINVCTRL, input wire [4:0] CNTVALUEIN,
+    input  wire DATAIN, input wire IDATAIN, input wire INC, input wire LD,
+    input  wire LDPIPEEN, input wire REGRST
+);
+    reg [4:0] tap = IDELAY_VALUE;
+    always @(posedge C)
+        if (LD)      tap <= (IDELAY_TYPE == "VAR_LOAD") ? CNTVALUEIN : IDELAY_VALUE;
+        else if (CE && IDELAY_TYPE != "FIXED") tap <= INC ? tap + 1'b1 : tap - 1'b1;
+    assign CNTVALUEOUT = tap;
+
+    localparam real STEP_PS = 1.0e6 / (64.0 * REFCLK_FREQUENCY);
+    wire source = (DELAY_SRC == "DATAIN") ? DATAIN ^ IS_DATAIN_INVERTED : IDATAIN ^ IS_IDATAIN_INVERTED;
+    // An edge that enters now comes out tap * STEP_PS later, and edges behind
+    // it can already be on their way (a "transport" delay).
+    always @(source) DATAOUT <= #($rtoi(tap * STEP_PS)) source;
+endmodule
+
+module IDELAYCTRL (output reg RDY = 1'b0, input wire REFCLK, input wire RST);
+    always @(posedge REFCLK) RDY <= ~RST;
 endmodule
 
 // ---- OSERDESE2: parallel word in on CLKDIV, bits out on CLK ------------------
